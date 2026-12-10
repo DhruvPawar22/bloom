@@ -47,7 +47,18 @@ def test_regular_cycles():
     assert r.regularity == "regular"
     assert r.std_dev_days is not None and r.std_dev_days <= 2
     assert [n for _, n in r.cycle_history] == [28, 28, 29, 27]
-    assert "fairly steady" in r.insight
+    assert "steady" in r.insight
+
+
+def test_regular_with_some_variation_mentions_the_spread():
+    r = compute_insights(flow_with_cycles(26, 30, 26, 30), [], TODAY)  # std dev 2.0
+    assert r.regularity == "regular" and "about 2 days" in r.insight
+
+
+def test_very_consistent_cycles_never_say_zero_days():
+    r = compute_insights(flow_with_cycles(28, 28, 28), [], TODAY)
+    assert r.regularity == "regular" and r.std_dev_days == 0
+    assert "0 days" not in r.insight and "very consistent" in r.insight
 
 
 def test_somewhat_irregular_and_irregular():
