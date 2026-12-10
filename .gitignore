@@ -46,3 +46,6 @@ Thumbs.db
 *.sqlite3
 *.db
 postgres-data/
+
+# The Vercel build reads this to pick a Python version
+!backend/.python-version

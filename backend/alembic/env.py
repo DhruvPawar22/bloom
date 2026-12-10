@@ -3,6 +3,7 @@ import os
 from dotenv import load_dotenv
 from logging.config import fileConfig
 from server.database import Base
+from server.db_url import normalize_database_url
 
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncEngine
@@ -10,7 +11,9 @@ import server.models  # noqa: F401  (registers models on Base.metadata)
 from alembic import context
 
 load_dotenv()
-DATABASE_URL = os.getenv("DATABASE_URL")
+# MIGRATION_DATABASE_URL lets you migrate through a direct (non-pooled) connection, which is what
+# Neon recommends for DDL, while the app itself uses the pooled DATABASE_URL.
+DATABASE_URL = normalize_database_url(os.getenv("MIGRATION_DATABASE_URL") or os.getenv("DATABASE_URL") or "")
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
@@ -19,7 +22,7 @@ config = context.config
 # This line sets up loggers basically.
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
-config.set_main_option("sqlalchemy.url", DATABASE_URL)
+config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))  # configparser treats % specially
 # add your model's MetaData object here
 # for 'autogenerate' support
 # from myapp import mymodel
