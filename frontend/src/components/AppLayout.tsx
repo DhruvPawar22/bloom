@@ -1,5 +1,6 @@
 import { Outlet } from "react-router-dom"
 import BottomNav from "./BottomNav"
+import InstallPrompt from "./InstallPrompt"
 
 export default function AppLayout() {
   return (
@@ -7,6 +8,7 @@ export default function AppLayout() {
       <div className="max-w-[430px] mx-auto">
         <Outlet />
       </div>
+      <InstallPrompt />
       <BottomNav />
     </div>
   )
