@@ -27,7 +27,7 @@ Create both with **Add New → Project → Import**, but **don't** let Vercel de
 | | `bloom-api` | `bloom-web` |
 |---|---|---|
 | Root directory | `backend` | `frontend` |
-| Framework | Other (Python function in `api/index.py`) | Vite |
+| Framework | Other (FastAPI app exposed by `backend/index.py`) | Vite |
 
 Set these **environment variables in each Vercel project** (Settings → Environment Variables, Production):
 
