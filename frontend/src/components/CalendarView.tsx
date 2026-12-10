@@ -4,9 +4,11 @@ import "react-day-picker/dist/style.css"
 import Alert from "@mui/material/Alert"
 import { useNavigate } from "react-router-dom"
 import { getLogsByRange } from "../api/log"
-import { type LogOutput } from "../types"
+import { getPrediction } from "../api/cycle"
+import { type LogOutput, type Prediction } from "../types"
 import { CalendarDay } from "./CalendarDay"
-import { toISODate } from "../utils/date"
+import { toISODate, todayISO } from "../utils/date"
+import { PHASE_LABEL, PHASE_MOOD, isPredictedDay } from "../utils/cycle"
 
 const LEGEND_ROWS: string[][] = [
     ["Spotting", "Light", "Medium", "Heavy"],
@@ -25,16 +27,15 @@ const LEGEND_COLOR: Record<string, string> = {
 type Props = {
     ownerId?: string
     readOnly?: boolean
-    /** ISO dates to shade as predicted (wired up in the dashboard work). */
-    isPredicted?: (iso: string) => boolean
-    /** Rendered below the legend, e.g. today card / phase card. Receives today's log. */
+    /** Rendered between the legend and the phase card (e.g. the today card). */
     children?: (ctx: { month: Date; logMap: Map<string, LogOutput> }) => React.ReactNode
 }
 
-export function CalendarView({ ownerId, readOnly = false, isPredicted, children }: Props) {
+export function CalendarView({ ownerId, readOnly = false, children }: Props) {
     const [month, setMonth] = useState(new Date())
     const [status, setStatus] = useState<"success" | "error" | null>(null)
     const [log, setLog] = useState<LogOutput[]>([])
+    const [prediction, setPrediction] = useState<Prediction | null>(null)
     const navigate = useNavigate()
     const logMap = useMemo(() => new Map(log.map(l => [l.date, l])), [log])
 
@@ -52,6 +53,18 @@ export function CalendarView({ ownerId, readOnly = false, isPredicted, children 
         return () => { cancelled = true }
     }, [month, ownerId])
 
+    useEffect(() => {
+        let cancelled = false
+        getPrediction(todayISO(), ownerId)
+            .then(p => { if (!cancelled) setPrediction(p) })
+            .catch(() => { if (!cancelled) setPrediction(null) }) // predictions are optional; the calendar still works
+        return () => { cancelled = true }
+    }, [ownerId])
+
+    const hasPrediction = prediction?.has_data === true
+    const phase = hasPrediction ? prediction.current_phase : null
+    const showPhaseCard = phase !== null && toISODate(month).slice(0, 7) === todayISO().slice(0, 7)
+
     return (
         <div className="flex flex-col px-4 py-6">
             <DayPicker
@@ -65,7 +78,7 @@ export function CalendarView({ ownerId, readOnly = false, isPredicted, children 
                             logMap={logMap}
                             onDayClick={onDayClick}
                             readOnly={readOnly}
-                            predicted={isPredicted?.(toISODate(props.day.date)) ?? false}
+                            predicted={hasPrediction && isPredictedDay(toISODate(props.day.date), prediction.upcoming_periods)}
                         />
                     ),
                 }}
@@ -90,6 +103,14 @@ export function CalendarView({ ownerId, readOnly = false, isPredicted, children 
                 </ul>
             ))}
             {children?.({ month, logMap })}
+            {showPhaseCard && phase && prediction && (
+                <div className="mt-3 rounded-[10px] bg-[#fdf2f4] p-3">
+                    <p className="text-[13px] font-semibold text-[#1a1a2e] m-0">
+                        {PHASE_LABEL[phase]} - Day {prediction.cycle_day}
+                    </p>
+                    <p className="text-[11px] text-[#6b6b8a] m-0 mt-1">{PHASE_MOOD[phase]}</p>
+                </div>
+            )}
         </div>
     )
 }

@@ -64,3 +64,30 @@ export interface LogOutput {
   sexual_activity: SexualActivity[]
   medications: MedicationOutput[]
 }
+
+export type CyclePhase = "menstrual" | "follicular" | "ovulation" | "luteal"
+
+export interface PeriodRange {
+  start: string
+  end: string
+}
+
+export interface Prediction {
+  has_data: boolean
+  today: string
+  cycle_day: number | null
+  current_phase: CyclePhase | null
+  average_cycle_length: number
+  average_period_length: number
+  last_period_start: string | null
+  next_period_start: string | null
+  days_until_next_period: number | null
+  is_late: boolean
+  days_late: number
+  ovulation_date: string | null
+  fertile_window_start: string | null
+  fertile_window_end: string | null
+  confidence: "none" | "low" | "medium" | "high"
+  cycles_tracked: number
+  upcoming_periods: PeriodRange[]
+}
