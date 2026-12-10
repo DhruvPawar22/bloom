@@ -9,7 +9,8 @@ async def authenticate_user(db: AsyncSession, email: str, password: str):
     user = await crud.get_user_by_email(db, email=email)
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
-    if not verify_password(password, user.hashed_password):
+    # Google-only accounts have no password, so password login can never succeed for them.
+    if user.hashed_password is None or not verify_password(password, user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
     return user
 
