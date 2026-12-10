@@ -109,3 +109,17 @@ export interface SharedWithMe {
   owner_display_name: string | null
   accepted_at: string | null
 }
+
+export type Regularity = "unknown" | "regular" | "somewhat_irregular" | "irregular"
+
+export interface Insights {
+  has_data: boolean
+  cycles_tracked: number
+  average_cycle_length: number | null
+  average_period_length: number | null
+  regularity: Regularity
+  std_dev_days: number | null
+  cycle_history: { start_date: string; length: number }[]
+  top_moods: { mood: string; count: number }[]
+  insight: string
+}

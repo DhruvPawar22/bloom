@@ -8,6 +8,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import AppLayout from "./components/AppLayout";
 import DashboardPage from "./pages/home/DashboardPage";
 import ProfilePage from "./pages/profile/ProfilePage";
+import InsightsPage from "./pages/insights/InsightsPage";
 import RedirectDailyLog from "./pages/logging/RedirectDailyLog";
 import GoogleCallbackPage from "./pages/auth/GoogleCallbackPage";
 import AcceptInvitePage from "./pages/sharing/AcceptInvitePage";
@@ -28,6 +29,7 @@ function App() {
               <Route path="/" element={<DashboardPage />} />
               <Route path="/calendar" element={<CalendarPage />} />
               <Route path="/log/:date" element={<DailyLogPage />} />
+              <Route path="/insights" element={<InsightsPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/partner/:ownerId" element={<PartnerViewPage />} />
             </Route>
