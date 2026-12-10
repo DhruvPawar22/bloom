@@ -25,7 +25,10 @@ Bloom is a period-tracking PWA for a single user. React 19 + TypeScript frontend
 | Backend | FastAPI (Python 3.12) |
 | ORM | SQLAlchemy (fully async, asyncpg driver) |
 | Migrations | Alembic (async via `run_sync` pattern) |
-| Auth | JWT (python-jose) + bcrypt (passlib + bcrypt==4.0.1) |
+| Auth | JWT (python-jose) + bcrypt (passlib + bcrypt==4.0.1); Google sign-in via `httpx` (authorization-code flow) |
+| Calendar | react-day-picker v10 |
+| PWA | vite-plugin-pwa (Workbox, app shell precache only) |
+| Tests | pytest (backend, `poetry run pytest`) |
 | DB | PostgreSQL 16 (Docker) |
 | Python env | Poetry (pyproject.toml — no requirements.txt) |
 
@@ -38,7 +41,8 @@ Bloom is a period-tracking PWA for a single user. React 19 + TypeScript frontend
 docker compose up -d
 
 # Backend (from /backend)
-poetry run dev
+poetry run dev          # or: poetry run uvicorn server.main:app --reload
+poetry run pytest -q    # backend tests
 
 # Frontend (from /frontend)
 npm run dev
@@ -57,43 +61,55 @@ The Penpot MCP server must be running **before** starting Claude Code for the to
 bloom/
 ├── docker-compose.yml
 ├── SPEC.md                          # Full product spec — source of truth
+├── docs/pwa-ios-checklist.md        # Manual iPhone test steps (#28)
 ├── backend/
 │   ├── pyproject.toml
-│   ├── .env                         # DATABASE_URL, SECRET_KEY
+│   ├── .env                         # DATABASE_URL, SECRET_KEY, Google vars (see .env.example)
+│   ├── .env.example
 │   ├── alembic/
 │   │   ├── env.py                   # Async Alembic setup
-│   │   └── versions/
+│   │   └── versions/                # users → daily logs → unique log/day → partner_shares → auth_provider
+│   ├── tests/                       # pytest: cycle logic, prediction, Google OAuth helpers/endpoints
 │   └── server/
 │       ├── main.py                  # FastAPI app + CORS
 │       ├── database.py              # Async engine + get_db
-│       ├── dependencies.py
-│       ├── models/user.py
-│       ├── schemas/user.py
-│       ├── crud/user.py
-│       ├── service/user.py
+│       ├── logic/cycle.py           # Pure cycle maths + prediction (no DB/FastAPI imports)
+│       ├── models/                  # user, daily_log (+ child tables), partner_share
+│       ├── schemas/                 # user, daily_logs, cycle, sharing
+│       ├── crud/                    # user, logs, cycle, sharing
+│       ├── service/                 # user, logs, cycle, sharing, google_oauth
 │       ├── routers/
 │       │   ├── __init__.py          # api_router aggregator
-│       │   └── auth.py
+│       │   └── auth.py, logs.py, cycle.py, sharing.py
 │       └── utils/
 │           ├── auth.py              # JWT + bcrypt helpers
-│           └── dependencies.py     # get_current_user OAuth2 dep
+│           └── dependencies.py      # get_current_user, get_data_owner_id (owner_id access resolution)
 └── frontend/
     ├── package.json
-    ├── vite.config.ts
+    ├── vite.config.ts               # React, Tailwind, VitePWA
+    ├── public/                      # favicon.svg + PWA icons
     └── src/
         ├── index.css                # Tailwind import + CSS vars
-        ├── App.tsx                  # Routes go here
-        └── main.tsx
+        ├── App.tsx                  # Routes
+        ├── api/                     # client (axios), log, cycle, sharing
+        ├── components/              # AppLayout, BottomNav, CalendarView, CalendarDay, InstallPrompt, GoogleButton, pickers…
+        ├── context/AuthContext.tsx
+        ├── utils/                   # date, cycle (phase labels/tips), nav (safe ?next=)
+        └── pages/
+            ├── auth/                # Login, Register, GoogleCallbackPage
+            ├── home/DashboardPage.tsx
+            ├── logging/             # CalendarPage, DailyLogPage
+            ├── profile/ProfilePage.tsx      # account + partner sharing
+            └── sharing/             # AcceptInvitePage, PartnerViewPage
 ```
 
-Pages go in `frontend/src/pages/`. Current branch: `feat/loggin`.
+Current branch: `main`.
 
-**Completed pages:**
-- `frontend/src/pages/auth/` — Login, Register
-- `frontend/src/pages/logging/DailyLogPage.tsx` — log entry form (Ticket #13 done)
+**Routes:** public `/login`, `/register`, `/auth/callback` (Google), `/accept/:token`. Protected (inside `AppLayout` with the bottom nav): `/` (dashboard), `/calendar`, `/log/:date`, `/profile`, `/partner/:ownerId` (read-only view of a partner's calendar). The old `/Calender` and `/DailyLog/:date` paths redirect.
 
-**In progress:**
-- `frontend/src/pages/calendar/` — Ticket #14, using `react-day-picker`
+**Completed pages:** Login, Register (both with "Continue with Google"), Dashboard, Calendar (flow colours, activity/medication dots, predicted days, phase card), Daily Log, Profile (account + partner sharing), Accept invite, Partner view.
+
+**Not built / open:** #28 (iPhone PWA test, needs a real device). Contraception tickets #18–20 were closed without code (the medication toggle replaced them).
 
 ---
 
@@ -145,12 +161,25 @@ CSS variables are defined in `frontend/src/index.css`.
 ### Layer order
 `router → service → crud → DB`
 
-### Auth endpoints
+### Endpoints
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | POST | `/auth/register` | public | Creates user, returns `UserOutput` |
 | POST | `/auth/login` | public | Returns JWT `Token` |
-| GET | `/auth/me` | protected | Returns current user |
+| GET | `/auth/me` | protected | Returns current user (`display_name`, `auth_provider`) |
+| GET | `/auth/google/login` | public | 307 to Google; 503 if Google isn't configured |
+| GET | `/auth/google/callback` | public | Validates signed `state`, exchanges the code, finds/links/creates the user, redirects to `${FRONTEND_URL}/auth/callback#token=<jwt>` (or `/login?error=oauth_state\|oauth_failed`) |
+| POST | `/logs` | protected | Create or update the log for a date (one log per user per day) |
+| GET | `/logs/{date}` | protected | One day's log (404 if none); accepts `?owner_id=` |
+| GET | `/logs?start_date=&end_date=` | protected | Logs in a range; accepts `?owner_id=` |
+| GET | `/cycle/prediction?today=` | protected | Phase, cycle day, next period, fertile window, confidence, next 3 periods; accepts `?owner_id=` |
+| POST | `/sharing/invite` | protected | Create an invite link for a partner email (no email is sent) |
+| POST | `/sharing/accept/{token}` | protected | Accept an invite (logged-in email must match) |
+| GET | `/sharing/my-shares` | protected | Invites I've sent |
+| GET | `/sharing/shared-with-me` | protected | Accepted shares where I'm the partner |
+| DELETE | `/sharing/{id}` | protected | Revoke or remove (owner or partner; 404 for anyone else) |
+
+`owner_id` access: `get_data_owner_id` returns your own id by default, or another user's id only if they have an accepted share with you (else 403). Sharing is read-only; writes always act as the current user.
 
 ### Protecting a whole router
 ```python
@@ -166,9 +195,10 @@ api_router.include_router(some_router, dependencies=[Depends(get_current_user)])
 |---|---|---|
 | id | UUID PK | default uuid4 |
 | email | String | unique, indexed, not null |
-| hashed_password | String | nullable (Google OAuth later) |
+| hashed_password | String | nullable (Google-only accounts have none) |
 | google_id | String | nullable, unique |
 | display_name | String | nullable |
+| auth_provider | String | `"password"` (default) or `"google"` |
 | created_at | DateTime | default utcnow |
 
 ### DB credentials (local dev)
@@ -176,6 +206,15 @@ api_router.include_router(some_router, dependencies=[Depends(get_current_user)])
 DATABASE_URL=postgresql+asyncpg://dhruv:dhruv@localhost:5432/bloom_db
 SECRET_KEY=bloom_auth123
 ```
+
+### Google sign-in env vars (backend/.env; see `.env.example`)
+```
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_REDIRECT_URI=http://localhost:8000/auth/google/callback
+FRONTEND_URL=http://localhost:5173
+```
+Leave the id/secret blank to disable Google sign-in (`/auth/google/login` then returns 503). The redirect URI must also be listed as an authorized redirect URI on the Google OAuth client.
 
 ---
 
@@ -190,6 +229,8 @@ High-fidelity wireframes for all 5 screens live in Penpot ("Screens" page):
 | Dashboard | 860 | Home |
 | Calendar | 1290 | Calendar |
 | Daily Log | 1720 | Log |
+
+All five screens are implemented. The Profile, partner view, accept-invite page and install banner have no Penpot design (they reuse the design system).
 
 **To use Penpot MCP tools:** start the server first (`pnpm run bootstrap` from `C:\Users\dhruv\penpot\mcp`), then start Claude Code. Tools appear as `mcp__penpot__*`.
 

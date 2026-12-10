@@ -61,39 +61,12 @@ Login and Register screens have been designed in Figma (file: "Bloom — UI Desi
 ```
 bloom/
 ├── docker-compose.yml          # PostgreSQL 16 container
-├── backend/
-│   ├── pyproject.toml          # Poetry deps
-│   ├── .env                    # DATABASE_URL, SECRET_KEY
-│   ├── alembic/
-│   │   ├── env.py              # Async alembic setup
-│   │   └── versions/
-│   │       └── 85842d2e9538_create_users_table.py
-│   └── server/
-│       ├── main.py             # FastAPI app + CORS
-│       ├── database.py         # Async engine + get_db
-│       ├── dependencies.py     # get_current_user dependency
-│       ├── models/
-│       │   ├── __init__.py
-│       │   └── user.py
-│       ├── schemas/
-│       │   └── user.py
-│       ├── crud/
-│       │   └── user.py
-│       ├── service/
-│       │   └── user.py
-│       ├── routers/
-│       │   ├── __init__.py     # api_router aggregator
-│       │   └── auth.py
-│       └── utils/
-│           ├── auth.py         # JWT + bcrypt helpers
-│           └── dependencies.py # OAuth2 dependency
-└── frontend/
-    ├── package.json
-    ├── vite.config.ts          # Tailwind plugin wired
-    └── src/
-        ├── index.css           # Tailwind import + CSS vars
-        └── App.tsx
+├── docs/                       # e.g. pwa-ios-checklist.md
+├── backend/                    # FastAPI: server/{models,schemas,crud,service,routers,logic,utils}, alembic/, tests/
+└── frontend/                   # React: src/{api,components,context,pages,utils}, public/ (PWA icons)
 ```
+
+The full, current tree (with every router, page and component) is in `CLAUDE.md`.
 
 ---
 
@@ -154,32 +127,34 @@ api_router.include_router(some_router, dependencies=[Depends(get_current_user)])
 | #11 | DailyLog model & migration | ✅ Done |
 | #12 | CRUD API for daily logs | ✅ Done |
 | #13 | Frontend log entry form | ✅ Done |
-| #14 | Frontend calendar view | 🔄 In progress |
+| #14 | Frontend calendar view (colours, dots, predicted days, phase card) | ✅ Done |
+| #15 | Cycle calculation logic | ✅ Done |
+| #16 | Prediction API endpoint | ✅ Done |
+| #17 | Frontend dashboard | ✅ Done |
+| #18–20 | Contraception tracking | ⛔ Descoped (closed without code; medication logging replaced it) |
+| #21 | Partner share model & migration | ✅ Done |
+| #22 | Invite / accept / list / revoke API | ✅ Done |
+| #23 | Partner read access (`owner_id`) | ✅ Done |
+| #24 | Profile page + partner sharing UI | ✅ Done |
+| #25 | Partner view (read-only calendar) | ✅ Done |
+| #26 | PWA manifest + service worker | ✅ Done |
+| #27 | PWA icons + install prompt | ✅ Done |
+| #28 | Test PWA install on iPhone | 🔲 Open: needs a real device (`docs/pwa-ios-checklist.md`) |
+| #31 | Google OAuth backend endpoints | ✅ Done (real sign-in untested) |
+| #32 | User model supports Google accounts | ✅ Done |
+| #33 | Frontend "Continue with Google" | ✅ Done (real sign-in untested) |
 
 ---
 
 ## What's Next
 
-### Ticket #14 — Frontend calendar view
+Only things that need a person:
 
-Monthly calendar showing logged days, color-coded by flow intensity, with icons for sexual activity. Click a day to open the log entry form for that date. Future dates allowed (pre-planning).
-
-**Requirements:**
-- Library: `react-day-picker` (chosen for custom day cell rendering)
-- Monthly grid with prev/next navigation
-- Each day cell color-coded by flow intensity using the design system scale
-- Dots for sexual activity (violet `#8B5CF6`) and medication (emerald `#10B981`) if logged
-- Click any day → navigate to `DailyLogPage` for that date
-- Fetch logs for displayed month via `getLogsByRange(start, end)`
-
-### Upcoming tickets
-- #15 Cycle calculation logic
-- #16 Prediction API endpoint
-- #17 Frontend dashboard
-- #18–20 Contraception tracking (model, API, frontend)
-- #21–25 Partner sharing (model, API, frontend)
-- #26–28 PWA (manifest, icons, iOS)
-- #31–33 Google OAuth (backend, model update, frontend)
+- **#28:** run `docs/pwa-ios-checklist.md` on an iPhone, then close the issue.
+- **Google sign-in end to end:** the code is merged and tested with stubs. Someone needs to sign in once with a real Google account (OAuth client + redirect URI `http://localhost:8000/auth/google/callback`, account added as a test user, variables in `backend/.env`).
+- **Decide:** whether contraception tracking (#18–20) is wanted after all. If so, it needs reopening and planning.
+- **Known gaps from earlier tickets:** `DELETE /logs/{id}` (from #12), and protected-sex / symptom fields (from #13), were never built.
+- **Before launch:** registration doesn't verify email ownership, which matters for linking Google accounts by email. Prediction is a simple average-based estimate, not medical advice.
 
 ---
 
@@ -202,5 +177,5 @@ npm run dev
 
 - **This is a learning project** — Claude acts as PM/reviewer, not code writer. The developer writes all code themselves. Claude writes code only when explicitly asked.
 - **GitHub Issues** are used for ticket tracking (labels: epic, auth, tracking, frontend, backend, pwa, sharing)
-- **Branch:** currently on `feat/loggin`
+- **Branch:** `main` (feature branches merge via PR)
 - **Penpot MCP** is configured for design generation (server runs locally on `http://localhost:4401/mcp` — must be started before use with `pnpm run bootstrap` from the cloned `penpot/mcp` directory)
