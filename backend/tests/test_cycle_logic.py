@@ -34,8 +34,33 @@ def test_gap_of_two_days_merges():
     assert detect_periods(heavy(0, 2)) == [Period(d(0), d(2))]
 
 
-def test_gap_of_three_days_splits():
-    assert detect_periods(heavy(0, 3)) == [Period(d(0), d(0)), Period(d(3), d(3))]
+def test_gap_of_three_days_splits_when_a_cycle_apart():
+    # a gap of 3+ days starts a new period once the starts are at least MIN_CYCLE (15) days apart
+    assert detect_periods(heavy(0, 28)) == [Period(d(0), d(0)), Period(d(28), d(28))]
+
+
+def test_pause_inside_a_period_is_one_period():
+    # flow, 3-day pause, flow again: the restart is under 15 days after the start, so it is the same period
+    assert detect_periods(heavy(0, 1, 2, 6, 7)) == [Period(d(0), d(7))]
+
+
+def test_pause_does_not_create_a_fake_cycle():
+    # starts at 0, 28 with a pause in the first period (day 6-7) -> one 28-day cycle, not 7 and 21
+    periods = detect_periods(heavy(0, 1, 2, 6, 7, 28, 29, 30))
+    assert periods == [Period(d(0), d(7)), Period(d(28), d(30))]
+    assert cycle_lengths(periods) == [28]
+
+
+def test_chain_of_bursts_merges_into_one_period():
+    # bursts every 5 days: each is under 15 days from the period's start only up to day 14
+    assert detect_periods(heavy(0, 5, 10, 14)) == [Period(d(0), d(14))]
+    # the burst on day 15 is exactly MIN_CYCLE after the start, so it is a new period
+    assert detect_periods(heavy(0, 5, 10, 15)) == [Period(d(0), d(10)), Period(d(15), d(15))]
+
+
+def test_normal_monthly_data_is_unchanged():
+    flow = heavy(0, 1, 2, 3, 4, 28, 29, 30, 31, 56, 57, 58)
+    assert detect_periods(flow) == [Period(d(0), d(4)), Period(d(28), d(31)), Period(d(56), d(58))]
 
 
 def test_unsorted_and_duplicate_input():

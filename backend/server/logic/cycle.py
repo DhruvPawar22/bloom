@@ -36,7 +36,15 @@ def detect_periods(flow_days: list[tuple[date, str]]) -> list[Period]:
             periods[-1] = Period(periods[-1].start, day)
         else:
             periods.append(Period(day, day))
-    return periods
+    # A "period" that starts less than MIN_CYCLE days after the previous one is a pause and restart of the
+    # same period, not a new cycle. Merging it stops a fake short cycle from skewing the next real one.
+    merged: list[Period] = []
+    for p in periods:
+        if merged and (p.start - merged[-1].start).days < MIN_CYCLE:
+            merged[-1] = Period(merged[-1].start, p.end)
+        else:
+            merged.append(p)
+    return merged
 
 
 def cycle_lengths(periods: list[Period]) -> list[int]:
