@@ -4,6 +4,7 @@ import { Mail, Lock } from "lucide-react";
 import client from "../../api/client";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { safeNext } from "../../utils/nav";
+import GoogleButton from "../../components/GoogleButton";
 import { useAuth } from "../../context/AuthContext";
 
 const LoginPage = () => {
@@ -15,6 +16,7 @@ const LoginPage = () => {
   const next = safeNext(searchParams.get("next"));
   const search = next ? `?next=${encodeURIComponent(next)}` : "";
   const {login, token} = useAuth();
+  const oauthError = ["oauth_failed", "oauth_state"].includes(searchParams.get("error") ?? "");
 
   useEffect(() => {
     if (token) navigate(next ?? "/", { replace: true });
@@ -63,11 +65,14 @@ const LoginPage = () => {
         />
 
         {error && <p className="input-error">{error}</p>}
+        {oauthError && !error && <p className="input-error">Google sign-in failed. Please try again.</p>}
 
         <button type="submit" className="btn-primary">
           Login
         </button>
       </form>
+
+      <GoogleButton />
 
       <p className="auth-footer">
         Don't have an account?{" "}

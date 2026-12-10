@@ -4,6 +4,7 @@ import { Mail, UserPen, Lock } from "lucide-react";
 import client from "../../api/client";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { safeNext } from "../../utils/nav";
+import GoogleButton from "../../components/GoogleButton";
 
 const RegisterPage = () => {
   const [displayName, setDisplayName] = useState("");
@@ -85,6 +86,8 @@ const RegisterPage = () => {
           Create account
         </button>
       </form>
+
+      <GoogleButton />
 
       <p className="auth-footer">
         Already have an account?{" "}
