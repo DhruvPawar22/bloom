@@ -12,5 +12,22 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+  # Optional: run the API in a container too (parity check for deployment).
+  #   docker compose --profile api up --build -d
+  # Not started by a plain `docker compose up`, so the normal local workflow is unchanged.
+  api:
+    profiles: ["api"]
+    build: ./backend
+    container_name: bloom_api
+    depends_on:
+      - postgres
+    env_file:
+      - ./backend/.env
+    environment:
+      # Overrides DATABASE_URL from .env so the container reaches Postgres by service name.
+      DATABASE_URL: postgresql+asyncpg://dhruv:dhruv@postgres:5432/bloom_db
+    ports:
+      - "8000:8000"
+
 volumes:
   postgres_data:
