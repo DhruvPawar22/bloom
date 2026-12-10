@@ -169,3 +169,13 @@ body {
 .rdp-day {
   width: 14.28% !important;
 }
+
+/* Calendar nav chevrons: grey like the design */
+.rdp-button_previous,
+.rdp-button_next {
+  color: #6b6b8a;
+}
+.rdp-button_previous svg,
+.rdp-button_next svg {
+  fill: #6b6b8a;
+}

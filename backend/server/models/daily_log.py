@@ -2,7 +2,7 @@ import uuid
 import enum
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, String, Date, Boolean, ForeignKey, Enum
+from sqlalchemy import Column, DateTime, String, Date, Boolean, ForeignKey, Enum, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
@@ -32,6 +32,7 @@ class MoodType(enum.Enum):
 
 class DailyLog(Base):
     __tablename__ = "daily_logs"
+    __table_args__ = (UniqueConstraint("user_id", "date", name="uq_daily_logs_user_date"),)
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)

@@ -15,6 +15,7 @@ class UserLogin(UserBase):
     password: str
 class UserOutput(UserBase):
     id: uuid.UUID
+    display_name: Optional[str] = None
     created_at: datetime
 
     model_config = {"from_attributes": True}

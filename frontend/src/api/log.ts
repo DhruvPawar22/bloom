@@ -18,9 +18,9 @@ export async function getLogByDate(date: string): Promise<LogOutput | null> {
     throw error
   }
 }
-export async function getLogsByRange(start: string, end: string): Promise<LogOutput[]> {
+export async function getLogsByRange(start: string, end: string, ownerId?: string): Promise<LogOutput[]> {
   const response = await client.get<LogOutput[]>("/logs", {
-    params: { start_date: start, end_date: end },
+    params: { start_date: start, end_date: end, ...(ownerId ? { owner_id: ownerId } : {}) },
   })
   return response.data
 }

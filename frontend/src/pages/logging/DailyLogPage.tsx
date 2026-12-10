@@ -11,12 +11,14 @@ import { createOrUpdateLog } from "../../api/log"
 import Alert from '@mui/material/Alert';
 import { useNavigate, useParams } from "react-router-dom"
 import { getLogByDate } from "../../api/log"
+import { todayISO } from "../../utils/date"
 export function DailyLogPage()
 {
     const { date } = useParams<{ date: string }>()
-    const d = new Date()
-    const iso = date ?? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` 
+    const iso = date ?? todayISO()
+    const isToday = iso === todayISO()
     const displayDate = new Date(iso + 'T00:00:00').toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
+    const heading = isToday ? "Log for Today" : `Log for ${new Date(iso + 'T00:00:00').toLocaleDateString("en-US", { month: "long", day: "numeric" })}`
 
     const flowOptions: FlowIntensity[] = ["none", "spotting", "light","medium","heavy"]
     const moodOptions: MoodType[] =   ["happy","calm","energetic","focused","sad","sensitive","irritable","anxious","tired","overwhelmed"]
@@ -53,7 +55,8 @@ export function DailyLogPage()
         try {
             await createOrUpdateLog(data);
             setStatus("success")
-        } catch (error) {
+            Navigate("/calendar")
+        } catch {
             setStatus("error")
         } finally {
             setLoading(false)
@@ -75,7 +78,7 @@ export function DailyLogPage()
                 }
             }
         
-        catch (error) {
+        catch {
             setStatus("error")
         }
 
@@ -83,16 +86,16 @@ export function DailyLogPage()
     fetch()
     },[iso])
     return(
-        <div className="min-h-screen bg-[#f8f8fc] flex flex-col">
+        <div className="bg-[#f8f8fc] flex flex-col">
             <div className="w-full rounded-[16px] bg-white p-4">
                 <div className="flex items-center gap-2">
                     <ChevronLeft 
                     onClick={()=>{
-                        Navigate(`/Calender`)
+                        Navigate(-1)
                     }}
                     />
                     <div className="flex flex-col">
-                        <p className="auth-heading mb-0">Log For Today</p>
+                        <p className="auth-heading mb-0">{heading}</p>
                         <p className="auth-subtitle mb-0">{displayDate}</p>
                     </div>
                 </div>
