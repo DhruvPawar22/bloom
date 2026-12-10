@@ -66,12 +66,12 @@ Repository → Settings → Secrets and variables → Actions.
 | Variable | `BACKEND_URL` | production API URL (for the health check after deploy) |
 | Variable | `FRONTEND_URL` | production frontend URL |
 
-Until the secrets exist, the deploy job skips itself with a message; CI still runs.
+Until the secrets exist, the deploy job skips itself with a message; CI still runs. The workflow is `.github/workflows/ci.yml`. The deploy job runs in a GitHub *environment* called `production`, created automatically on first use; add required reviewers to it if you want a manual approval before each deploy.
 
 ## How a deploy works
 1. A pull request runs CI: backend tests (against a real Postgres), frontend lint and build, Docker image build.
 2. Merging to `main` runs CI again, then:
-   1. `alembic upgrade head` against Neon (using `MIGRATION_DATABASE_URL`).
+   1. Export a pinned `requirements.txt` from `poetry.lock` (so Vercel installs exactly the versions the tests ran with), then `alembic upgrade head` against Neon (using `MIGRATION_DATABASE_URL`).
    2. Deploy the API, then the frontend, to Vercel production.
    3. Check `GET /health` on the API.
 3. Migrations run **before** the new code goes live, so write them to be backward compatible (add columns as nullable or with defaults; remove things in a later release).

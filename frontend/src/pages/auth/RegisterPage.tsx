@@ -1,3 +1,4 @@
+import axios from "axios";
 import React, { useState } from "react";
 import InputField from "../../components/InputField";
 import { Mail, UserPen, Lock } from "lucide-react";
@@ -38,8 +39,9 @@ const RegisterPage = () => {
         password,
       });
       navigate(`/login${search}`);
-    } catch (err: any) {
-      setError(err.response?.data?.detail || "Something went wrong");
+    } catch (err) {
+      const detail = axios.isAxiosError(err) ? err.response?.data?.detail : undefined;
+      setError(typeof detail === "string" && detail ? detail : "Something went wrong");
     }
   };
 

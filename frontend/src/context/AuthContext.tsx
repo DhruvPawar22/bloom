@@ -40,4 +40,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   )
 }
 
+// The hook lives next to its provider on purpose; splitting it out would only add a file.
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext)!
