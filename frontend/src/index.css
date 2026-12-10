@@ -47,7 +47,9 @@ body {
   .auth-page {
     @apply min-h-screen bg-white flex flex-col items-center justify-center px-6;
   }
-
+.log_page{
+      @apply bg-[#f8f8fc] flex flex-col items-center gap-2 px-6 py-8;
+}
   .auth-logo {
     @apply w-16 h-16 rounded-full bg-[#e85d75] mb-3;
   }
@@ -79,4 +81,101 @@ body {
   .auth-link {
     @apply text-[#e85d75] font-semibold;
   }
+
+  .scrollbar-hide {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.rdp-day {
+  border: 1px solid #d0d0e0;
+  border-radius: 8px !important;
+  width: 100% !important;
+  height: 55px !important;
+  vertical-align: top !important;
+  text-align: center !important;
+  padding: 6px 6px !important;
+  font: normal none 400 12px/1.2 "Inter" !important;
+  color: #1a1a2e;
+  position: relative !important;
+}
+
+.rdp-month_caption {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 12px 16px !important;
+  margin-bottom: 8px !important;
+}
+
+.rdp-caption_label {
+  font-size: 1.5rem !important;
+  font-weight: 700 !important;
+  color: #1a1a2e !important;
+}
+
+.rdp-nav {
+  display: flex !important;
+  gap: 8px !important;
+  align-items: center !important;
+}
+
+.rdp-button_previous,
+.rdp-button_next {
+  background: none !important;
+  border: none !important;
+  font-size: 1.25rem !important;
+  color: #1a1a2e !important;
+  cursor: pointer !important;
+  padding: 4px 8px !important;
+}
+
+.rdp-today {
+  border-color: #e85d75 !important;
+  color: #e85d75 !important;
+  font-weight: 600 !important;
+}
+
+.rdp-outside {
+  opacity: 0.3 !important;
+}
+
+.rdp-root {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+.rdp-months {
+  width: 100% !important;
+  display: block !important;
+}
+
+.rdp-month {
+  width: 100% !important;
+}
+
+.rdp-month_grid {
+  width: 100% !important;
+  table-layout: fixed !important;
+  border-collapse: separate !important;
+  border-spacing: 4px !important;
+}
+
+.rdp-day {
+  width: 14.28% !important;
+}
+
+/* Calendar nav chevrons: grey like the design */
+.rdp-button_previous,
+.rdp-button_next {
+  color: #6b6b8a;
+}
+.rdp-button_previous svg,
+.rdp-button_next svg {
+  fill: #6b6b8a;
 }

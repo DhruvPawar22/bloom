@@ -2,20 +2,38 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import RegisterPage from "./pages/auth/RegisterPage";
 import LoginPage from "./pages/auth/LoginPage";
 import { AuthProvider } from "./context/AuthContext";
+import { DailyLogPage } from "./pages/logging/DailyLogPage";
+import { CalendarPage } from "./pages/logging/CalendarPage";
+import ProtectedRoute from "./components/ProtectedRoute";
+import AppLayout from "./components/AppLayout";
+import HomePage from "./pages/home/HomePage";
+import ProfilePage from "./pages/profile/ProfilePage";
+import RedirectDailyLog from "./pages/logging/RedirectDailyLog";
 
 function App() {
-
   return (
     <AuthProvider>
       <BrowserRouter>
-      <Routes>
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
-    </BrowserRouter>
+        <Routes>
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/login" element={<LoginPage />} />
+
+          <Route element={<ProtectedRoute />}>
+            <Route element={<AppLayout />}>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/calendar" element={<CalendarPage />} />
+              <Route path="/log/:date" element={<DailyLogPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+            </Route>
+          </Route>
+
+          <Route path="/Calender" element={<Navigate to="/calendar" replace />} />
+          <Route path="/DailyLog/:date" element={<RedirectDailyLog />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
     </AuthProvider>
-  )
+  );
 }
 
-export default App
+export default App;
