@@ -9,6 +9,7 @@ import AppLayout from "./components/AppLayout";
 import DashboardPage from "./pages/home/DashboardPage";
 import ProfilePage from "./pages/profile/ProfilePage";
 import RedirectDailyLog from "./pages/logging/RedirectDailyLog";
+import GoogleCallbackPage from "./pages/auth/GoogleCallbackPage";
 import AcceptInvitePage from "./pages/sharing/AcceptInvitePage";
 import PartnerViewPage from "./pages/sharing/PartnerViewPage";
 
@@ -19,6 +20,7 @@ function App() {
         <Routes>
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/auth/callback" element={<GoogleCallbackPage />} />
           <Route path="/accept/:token" element={<AcceptInvitePage />} />
 
           <Route element={<ProtectedRoute />}>
