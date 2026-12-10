@@ -6,12 +6,14 @@ import client from "../../api/client";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { safeNext } from "../../utils/nav";
 import GoogleButton from "../../components/GoogleButton";
+import Spinner from "../../components/Spinner";
 import { useAuth } from "../../context/AuthContext";
 
 const LoginPage = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const next = safeNext(searchParams.get("next"));
@@ -32,7 +34,7 @@ const LoginPage = () => {
       return;
     }
 
-
+    setSubmitting(true);
     try {
       const response = await client.post("/auth/login", { email, password });
       login(response.data.access_token)
@@ -40,6 +42,7 @@ const LoginPage = () => {
     } catch (err) {
       const detail = axios.isAxiosError(err) ? err.response?.data?.detail : undefined;
       setError(typeof detail === "string" && detail ? detail : "Something went wrong");
+      setSubmitting(false); // on success the page navigates away, so the spinner stays until then
     }
   };
 
@@ -51,6 +54,7 @@ const LoginPage = () => {
       <p className="auth-subtitle">Sign in to your Account</p>
 
       <form onSubmit={handleSubmit} className="auth-form">
+        <fieldset disabled={submitting} aria-busy={submitting} className="space-y-3 border-0 p-0 m-0 min-w-0">
         <InputField
           type="email"
           icon={<Mail size={16} />}
@@ -69,9 +73,10 @@ const LoginPage = () => {
         {error && <p className="input-error">{error}</p>}
         {oauthError && !error && <p className="input-error">Google sign-in failed. Please try again.</p>}
 
-        <button type="submit" className="btn-primary">
-          Login
+        <button type="submit" className="btn-primary flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed">
+          {submitting ? <><Spinner /> Signing in…</> : "Login"}
         </button>
+        </fieldset>
       </form>
 
       <GoogleButton />

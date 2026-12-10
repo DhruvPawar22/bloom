@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react"
+import Spinner from "./Spinner"
+
 // Google's four-colour "G" mark.
 function GoogleLogo() {
   return (
@@ -12,6 +15,15 @@ function GoogleLogo() {
 
 /** "or" divider plus a full-width "Continue with Google" button. */
 export default function GoogleButton() {
+  const [redirecting, setRedirecting] = useState(false)
+
+  // Coming back with the browser's back button restores this page from memory, spinner included.
+  useEffect(() => {
+    const reset = () => setRedirecting(false)
+    window.addEventListener("pageshow", reset)
+    return () => window.removeEventListener("pageshow", reset)
+  }, [])
+
   return (
     <div className="w-full max-w-sm">
       <div className="flex items-center gap-3 my-4">
@@ -21,11 +33,15 @@ export default function GoogleButton() {
       </div>
       <button
         type="button"
-        onClick={() => { window.location.href = `${import.meta.env.VITE_API_URL}/auth/google/login` }}
-        className="w-full h-12 flex items-center justify-center gap-3 bg-white border border-[#e8e8f0] rounded-[12px] text-sm font-medium text-[#1a1a2e] hover:bg-[#fafafc]"
+        disabled={redirecting}
+        aria-busy={redirecting}
+        onClick={() => {
+          setRedirecting(true)
+          window.location.href = `${import.meta.env.VITE_API_URL}/auth/google/login`
+        }}
+        className="w-full h-12 flex items-center justify-center gap-3 bg-white border border-[#e8e8f0] rounded-[12px] text-sm font-medium text-[#1a1a2e] hover:bg-[#fafafc] disabled:opacity-70 disabled:cursor-not-allowed"
       >
-        <GoogleLogo />
-        Continue with Google
+        {redirecting ? <><Spinner /> Redirecting to Google…</> : <><GoogleLogo /> Continue with Google</>}
       </button>
     </div>
   )
