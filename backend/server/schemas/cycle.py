@@ -31,3 +31,25 @@ class PredictionOut(BaseModel):
     upcoming_periods: list[PeriodOut]
 
     model_config = {"from_attributes": True}
+
+
+class CycleHistoryItem(BaseModel):
+    start_date: date
+    length: int
+
+
+class MoodCount(BaseModel):
+    mood: str
+    count: int
+
+
+class InsightsOut(BaseModel):
+    has_data: bool
+    cycles_tracked: int
+    average_cycle_length: Optional[int] = None
+    average_period_length: Optional[int] = None
+    regularity: str  # unknown | regular | somewhat_irregular | irregular
+    std_dev_days: Optional[float] = None
+    cycle_history: list[CycleHistoryItem]
+    top_moods: list[MoodCount]
+    insight: str
