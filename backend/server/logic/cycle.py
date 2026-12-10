@@ -1,0 +1,157 @@
+"""Pure cycle maths: no database or FastAPI imports, so it is easy to test."""
+import statistics
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+
+PERIOD_INTENSITIES = {"light", "medium", "heavy"}  # spotting does NOT count
+MAX_GAP_DAYS = 2  # period days at most 2 days apart belong to the same period
+MIN_CYCLE, MAX_CYCLE = 15, 60  # cycle lengths outside this are ignored as outliers
+WINDOW = 6  # average over the most recent 6 valid values
+DEFAULT_CYCLE, DEFAULT_PERIOD = 28, 5
+
+
+@dataclass(frozen=True)
+class Period:
+    start: date
+    end: date
+
+    @property
+    def length(self) -> int:
+        return (self.end - self.start).days + 1
+
+
+def _intensity_value(intensity) -> str:
+    return getattr(intensity, "value", intensity)
+
+
+def _round_half_up(x: float) -> int:
+    return int(x + 0.5)
+
+
+def detect_periods(flow_days: list[tuple[date, str]]) -> list[Period]:
+    days = sorted({d for d, intensity in flow_days if _intensity_value(intensity) in PERIOD_INTENSITIES})
+    periods: list[Period] = []
+    for day in days:
+        if periods and (day - periods[-1].end).days <= MAX_GAP_DAYS:
+            periods[-1] = Period(periods[-1].start, day)
+        else:
+            periods.append(Period(day, day))
+    return periods
+
+
+def cycle_lengths(periods: list[Period]) -> list[int]:
+    lengths = [(b.start - a.start).days for a, b in zip(periods, periods[1:])]
+    return [x for x in lengths if MIN_CYCLE <= x <= MAX_CYCLE]
+
+
+def average_cycle_length(periods: list[Period]) -> int | None:
+    lengths = cycle_lengths(periods)[-WINDOW:]
+    if not lengths:
+        return None
+    return _round_half_up(sum(lengths) / len(lengths))
+
+
+def average_period_length(periods: list[Period], today: date | None = None) -> int | None:
+    usable = list(periods)
+    # The latest period may still be going on, so its length isn't final yet.
+    if today is not None and usable and usable[-1].end >= today - timedelta(days=1):
+        usable = usable[:-1]
+    usable = usable[-WINDOW:]
+    if not usable:
+        return None
+    return _round_half_up(sum(p.length for p in usable) / len(usable))
+
+
+@dataclass
+class Prediction:
+    has_data: bool
+    today: date
+    cycle_day: int | None
+    current_phase: str | None  # "menstrual" | "follicular" | "ovulation" | "luteal"
+    average_cycle_length: int
+    average_period_length: int
+    last_period_start: date | None
+    next_period_start: date | None
+    days_until_next_period: int | None  # 0 when due today or late
+    is_late: bool
+    days_late: int
+    ovulation_date: date | None
+    fertile_window_start: date | None
+    fertile_window_end: date | None
+    confidence: str  # "none" | "low" | "medium" | "high"
+    cycles_tracked: int
+    upcoming_periods: list[Period] = field(default_factory=list)  # next 3 predicted periods
+
+
+def _confidence(lengths: list[int]) -> str:
+    n = len(lengths)
+    if n <= 1:
+        level = 0
+    elif n <= 3:
+        level = 1
+    else:
+        level = 2
+    if n >= 2 and statistics.pstdev(lengths) > 4:
+        level = max(level - 1, 0)
+    return ["low", "medium", "high"][level]
+
+
+def predict(flow_days: list[tuple[date, str]], today: date) -> Prediction:
+    usable = [(d, i) for d, i in flow_days if d <= today]
+    periods = detect_periods(usable)
+    L = average_cycle_length(periods) or DEFAULT_CYCLE
+    P = average_period_length(periods, today) or DEFAULT_PERIOD
+
+    if not periods:
+        return Prediction(
+            has_data=False, today=today, cycle_day=None, current_phase=None,
+            average_cycle_length=L, average_period_length=P,
+            last_period_start=None, next_period_start=None, days_until_next_period=None,
+            is_late=False, days_late=0, ovulation_date=None,
+            fertile_window_start=None, fertile_window_end=None,
+            confidence="none", cycles_tracked=0, upcoming_periods=[],
+        )
+
+    last = periods[-1].start
+    cycle_day = (today - last).days + 1
+
+    next_start = last + timedelta(days=L)
+    is_late = next_start < today
+    if is_late:
+        days_late = (today - next_start).days
+        days_until = 0
+    else:
+        days_late = 0
+        days_until = (next_start - today).days
+
+    ov_day = max(L - 14, P + 1)  # a cycle-day number
+    ovulation = last + timedelta(days=ov_day - 1)
+    fertile_start = ovulation - timedelta(days=5)
+    fertile_end = ovulation + timedelta(days=1)
+
+    if today <= periods[-1].end or cycle_day <= P:
+        phase = "menstrual"
+    elif cycle_day < ov_day - 1:
+        phase = "follicular"
+    elif cycle_day <= ov_day + 1:
+        phase = "ovulation"
+    else:
+        phase = "luteal"  # also when late
+
+    lengths = cycle_lengths(periods)[-WINDOW:]
+    confidence = _confidence(lengths)
+
+    s0 = max(next_start, today) if is_late else next_start
+    upcoming = []
+    for k in range(3):
+        start = s0 + timedelta(days=k * L)
+        upcoming.append(Period(start, start + timedelta(days=P - 1)))
+
+    return Prediction(
+        has_data=True, today=today, cycle_day=cycle_day, current_phase=phase,
+        average_cycle_length=L, average_period_length=P,
+        last_period_start=last, next_period_start=next_start,
+        days_until_next_period=days_until, is_late=is_late, days_late=days_late,
+        ovulation_date=ovulation, fertile_window_start=fertile_start, fertile_window_end=fertile_end,
+        confidence=confidence, cycles_tracked=len(lengths), upcoming_periods=upcoming,
+    )
