@@ -91,3 +91,21 @@ export interface Prediction {
   cycles_tracked: number
   upcoming_periods: PeriodRange[]
 }
+
+
+export interface Share {
+  id: string
+  partner_email: string
+  accepted: boolean
+  created_at: string | null
+  accepted_at: string | null
+  invite_token: string
+}
+
+export interface SharedWithMe {
+  id: string
+  owner_id: string
+  owner_email: string
+  owner_display_name: string | null
+  accepted_at: string | null
+}

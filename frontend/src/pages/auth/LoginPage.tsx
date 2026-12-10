@@ -2,7 +2,8 @@ import React, { useState, useEffect } from "react";
 import InputField from "../../components/InputField";
 import { Mail, Lock } from "lucide-react";
 import client from "../../api/client";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
+import { safeNext } from "../../utils/nav";
 import { useAuth } from "../../context/AuthContext";
 
 const LoginPage = () => {
@@ -10,11 +11,14 @@ const LoginPage = () => {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const next = safeNext(searchParams.get("next"));
+  const search = next ? `?next=${encodeURIComponent(next)}` : "";
   const {login, token} = useAuth();
 
   useEffect(() => {
-    if (token) navigate("/", { replace: true });
-  }, [token, navigate]);
+    if (token) navigate(next ?? "/", { replace: true });
+  }, [token, navigate, next]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,7 +33,7 @@ const LoginPage = () => {
     try {
       const response = await client.post("/auth/login", { email, password });
       login(response.data.access_token)
-      navigate("/");
+      navigate(next ?? "/");
     } catch (err: any) {
       setError(err.response?.data?.detail || "Something went wrong");
     }
@@ -67,7 +71,7 @@ const LoginPage = () => {
 
       <p className="auth-footer">
         Don't have an account?{" "}
-        <Link to="/register" className="auth-link">Register</Link>
+        <Link to={`/register${search}`} className="auth-link">Register</Link>
       </p>
     </div>
   );

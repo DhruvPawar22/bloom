@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import InputField from "../../components/InputField";
 import { Mail, UserPen, Lock } from "lucide-react";
 import client from "../../api/client";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
+import { safeNext } from "../../utils/nav";
 
 const RegisterPage = () => {
   const [displayName, setDisplayName] = useState("");
@@ -11,6 +12,9 @@ const RegisterPage = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const next = safeNext(searchParams.get("next"));
+  const search = next ? `?next=${encodeURIComponent(next)}` : "";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,7 +36,7 @@ const RegisterPage = () => {
         email,
         password,
       });
-      navigate("/login");
+      navigate(`/login${search}`);
     } catch (err: any) {
       setError(err.response?.data?.detail || "Something went wrong");
     }
@@ -84,7 +88,7 @@ const RegisterPage = () => {
 
       <p className="auth-footer">
         Already have an account?{" "}
-        <Link to="/login" className="auth-link">
+        <Link to={`/login${search}`} className="auth-link">
           Sign in
         </Link>
       </p>
