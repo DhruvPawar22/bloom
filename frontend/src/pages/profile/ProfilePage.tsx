@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from "react"
+import { useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "react-router-dom"
 import axios from "axios"
 import { Mail } from "lucide-react"
 import Alert from "@mui/material/Alert"
 import { useAuth } from "../../context/AuthContext"
 import InputField from "../../components/InputField"
-import { getMyShares, getSharedWithMe, invitePartner, revokeShare } from "../../api/sharing"
-import type { Share, SharedWithMe } from "../../types"
+import { invitePartner, revokeShare } from "../../api/sharing"
+import { keys, useMyShares, useSharedWithMe } from "../../api/queries"
+import type { Share } from "../../types"
 import { inviteLink } from "../../utils/nav"
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -47,26 +49,19 @@ export default function ProfilePage() {
   const [sending, setSending] = useState(false)
   const [inviteError, setInviteError] = useState("")
   const [newInvite, setNewInvite] = useState<Share | null>(null)
-  const [shares, setShares] = useState<Share[]>([])
-  const [sharedWithMe, setSharedWithMe] = useState<SharedWithMe[]>([])
-  const [loadError, setLoadError] = useState(false)
+  const qc = useQueryClient()
+  const sharesQuery = useMyShares()
+  const sharedWithMeQuery = useSharedWithMe()
+  const shares = sharesQuery.data ?? []
+  const sharedWithMe = sharedWithMeQuery.data ?? []
+  const [actionError, setActionError] = useState(false)
+  const loadError = actionError || sharesQuery.isError || sharedWithMeQuery.isError
 
-  const load = useCallback(async () => {
-    try {
-      const [mine, theirs] = await Promise.all([getMyShares(), getSharedWithMe()])
-      setShares(mine)
-      setSharedWithMe(theirs)
-      setLoadError(false)
-    } catch {
-      setLoadError(true)
-    }
-  }, [])
-
-  useEffect(() => {
-    // Fetch on mount; `load` only sets state after the request resolves.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load()
-  }, [load])
+  // An invite or revoke changes both lists (a partner can remove a share too), so refresh both.
+  const load = () => Promise.all([
+    qc.invalidateQueries({ queryKey: keys.shares }),
+    qc.invalidateQueries({ queryKey: keys.sharedWithMe }),
+  ])
 
   async function sendInvite() {
     setInviteError("")
@@ -89,12 +84,13 @@ export default function ProfilePage() {
 
   async function revoke(id: string, message: string) {
     if (!window.confirm(message)) return
+    setActionError(false)
     try {
       await revokeShare(id)
       setNewInvite(null)
       await load()
     } catch {
-      setLoadError(true)
+      setActionError(true)
     }
   }
 

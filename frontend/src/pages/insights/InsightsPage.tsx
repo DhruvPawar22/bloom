@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import Alert from "@mui/material/Alert"
-import { getInsights } from "../../api/cycle"
+import { useInsights } from "../../api/queries"
 import type { Insights, Regularity } from "../../types"
 import { parseISODate, todayISO } from "../../utils/date"
 import { pluralDays } from "../../utils/cycle"
@@ -62,18 +61,10 @@ function CycleChart({ history, average }: { history: Insights["cycle_history"]; 
 export default function InsightsPage() {
   const navigate = useNavigate()
   const today = todayISO()
-  const [data, setData] = useState<Insights | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(false)
-
-  useEffect(() => {
-    let cancelled = false
-    getInsights(today)
-      .then(d => { if (!cancelled) setData(d) })
-      .catch(() => { if (!cancelled) setError(true) })
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
-  }, [today])
+  const query = useInsights()
+  const data = query.data ?? null
+  const loading = query.isPending
+  const error = query.isError
 
   const hasData = data?.has_data === true
   const subtitle = data && data.cycles_tracked > 0

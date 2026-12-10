@@ -1,39 +1,21 @@
-import { useEffect, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import axios from "axios"
 import { ChevronLeft } from "lucide-react"
 import { CalendarView } from "../../components/CalendarView"
-import { getPrediction } from "../../api/cycle"
-import { getSharedWithMe } from "../../api/sharing"
-import type { Prediction } from "../../types"
-import { formatMonthDay, todayISO } from "../../utils/date"
+import { usePrediction, useSharedWithMe } from "../../api/queries"
+import { formatMonthDay } from "../../utils/date"
 import { PHASE_LABEL, pluralDays } from "../../utils/cycle"
 
 export default function PartnerViewPage() {
   const { ownerId = "" } = useParams<{ ownerId: string }>()
   const navigate = useNavigate()
-  const [name, setName] = useState<string | null>(null)
-  const [prediction, setPrediction] = useState<Prediction | null>(null)
-  const [noAccess, setNoAccess] = useState(false)
-  const [error, setError] = useState(false)
-
-  useEffect(() => {
-    let cancelled = false
-    getPrediction(todayISO(), ownerId)
-      .then(p => { if (!cancelled) setPrediction(p) })
-      .catch(err => {
-        if (cancelled) return
-        if (axios.isAxiosError(err) && err.response?.status === 403) setNoAccess(true)
-        else setError(true)
-      })
-    getSharedWithMe()
-      .then(list => {
-        const owner = list.find(s => s.owner_id === ownerId)
-        if (!cancelled && owner) setName(owner.owner_display_name ?? owner.owner_email)
-      })
-      .catch(() => { /* the name is a nicety; the header falls back to "Partner" */ })
-    return () => { cancelled = true }
-  }, [ownerId])
+  const predictionQuery = usePrediction(ownerId)
+  const prediction = predictionQuery.data ?? null
+  const noAccess = axios.isAxiosError(predictionQuery.error) && predictionQuery.error.response?.status === 403
+  const error = predictionQuery.isError && !noAccess
+  // The name is a nicety; the header falls back to "Partner".
+  const owner = useSharedWithMe().data?.find(s => s.owner_id === ownerId)
+  const name = owner ? (owner.owner_display_name ?? owner.owner_email) : null
 
   return (
     <div>

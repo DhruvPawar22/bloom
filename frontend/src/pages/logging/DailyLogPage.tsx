@@ -1,7 +1,8 @@
 import { ChevronLeft } from "lucide-react"
 import { FlowPicker } from "../../components/FlowPicker"
-import { useEffect, useState } from "react"
-import { type FlowIntensity, type MoodType } from "../../types"
+import { useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { type FlowIntensity, type LogOutput, type MoodType } from "../../types"
 import { MoodPicker } from "../../components/MoodPicker"
 import {SexualPicker} from "../../components/SexualPicker"
 import { Medications } from "../../components/Medications"
@@ -10,12 +11,35 @@ import { Button } from "@mui/material"
 import { createOrUpdateLog } from "../../api/log"
 import Alert from '@mui/material/Alert';
 import { useNavigate, useParams } from "react-router-dom"
-import { getLogByDate } from "../../api/log"
+import { applySavedLog, useLog } from "../../api/queries"
+import Spinner from "../../components/Spinner"
 import { todayISO } from "../../utils/date"
 export function DailyLogPage()
 {
     const { date } = useParams<{ date: string }>()
     const iso = date ?? todayISO()
+    const { data: existing, isPending, isError, refetch } = useLog(iso)
+
+    // Usually instant: opening a day from the calendar reuses the month that is already loaded.
+    if (isPending) {
+        return <div className="flex justify-center py-16 text-[#e85d75]"><Spinner className="w-7 h-7" /></div>
+    }
+    // Never show an empty form when the load failed: saving it would overwrite the real entry.
+    if (isError) {
+        return (
+            <div className="p-6 flex flex-col gap-3">
+                <Alert severity="error">Couldn't load this day's log.</Alert>
+                <Button variant="outlined" onClick={() => refetch()}>Try again</Button>
+            </div>
+        )
+    }
+    // key={iso}: a different day starts a fresh form. The form reads `existing` once, so a background
+    // refresh can never overwrite what you are typing.
+    return <LogForm key={iso} iso={iso} initial={existing ?? null} />
+}
+
+function LogForm({ iso, initial }: { iso: string, initial: LogOutput | null })
+{
     const isToday = iso === todayISO()
     const displayDate = new Date(iso + 'T00:00:00').toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
     const heading = isToday ? "Log for Today" : `Log for ${new Date(iso + 'T00:00:00').toLocaleDateString("en-US", { month: "long", day: "numeric" })}`
@@ -23,16 +47,17 @@ export function DailyLogPage()
     const flowOptions: FlowIntensity[] = ["none", "spotting", "light","medium","heavy"]
     const moodOptions: MoodType[] =   ["happy","calm","energetic","focused","sad","sensitive","irritable","anxious","tired","overwhelmed"]
 
-    const [flowIntensity, setFlowIntensity] = useState<FlowIntensity | null>(null)
-    const [moods, setMoods] = useState<MoodType[]>([])
-    const [sexualActivity,setSexualActivity] = useState(false);
-    const [medications,setMedications] = useState(false);
-    const [medicationsnote,setMedicationsnote] = useState("");
-    const [note,setNote] = useState("");
+    const [flowIntensity, setFlowIntensity] = useState<FlowIntensity | null>(initial?.flow_entries[0]?.intensity ?? null)
+    const [moods, setMoods] = useState<MoodType[]>(initial?.moods.map(item => item.mood) ?? [])
+    const [sexualActivity,setSexualActivity] = useState(initial?.sexual_activity[0]?.occurred ?? false);
+    const [medications,setMedications] = useState(initial?.medications[0]?.occurred ?? false);
+    const [medicationsnote,setMedicationsnote] = useState(initial?.medications[0]?.note ?? "");
+    const [note,setNote] = useState(initial?.notes ?? "");
     const [status, setStatus] = useState<"success" | "error" | null>(null)
     const [loading, setLoading] = useState(false)
 
     const Navigate = useNavigate()
+    const qc = useQueryClient()
 
     const handleMood = (mood: MoodType) => {
     setMoods(prev =>
@@ -53,7 +78,7 @@ export function DailyLogPage()
         }
         setLoading(true)
         try {
-            await createOrUpdateLog(data);
+            applySavedLog(qc, await createOrUpdateLog(data));
             setStatus("success")
             Navigate("/calendar")
         } catch {
@@ -63,28 +88,6 @@ export function DailyLogPage()
         }
 
     }
-    useEffect(()=>{
-            const fetch = async ()=>{
-        try {
-                const response = await getLogByDate(iso)
-                if (response)
-                {
-                    setFlowIntensity(response.flow_entries[0]?.intensity ?? null)
-                    setMoods(response.moods.map(item=>item.mood) ?? [])
-                    setSexualActivity(response.sexual_activity[0]?.occurred ?? false)
-                    setNote(response.notes ?? "")
-                    setMedications(response.medications[0]?.occurred ?? false)
-                    setMedicationsnote(response.medications[0]?.note ?? "")
-                }
-            }
-        
-        catch {
-            setStatus("error")
-        }
-
-    }
-    fetch()
-    },[iso])
     return(
         <div className="bg-[#f8f8fc] flex flex-col">
             <div className="w-full rounded-[16px] bg-white p-4">

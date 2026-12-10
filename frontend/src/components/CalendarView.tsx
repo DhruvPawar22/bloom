@@ -1,11 +1,10 @@
-import { useState, useEffect, useMemo } from "react"
+import { useState, useMemo } from "react"
 import { DayPicker } from "react-day-picker"
 import "react-day-picker/dist/style.css"
 import Alert from "@mui/material/Alert"
 import { useNavigate } from "react-router-dom"
-import { getLogsByRange } from "../api/log"
-import { getPrediction } from "../api/cycle"
-import { type LogOutput, type Prediction } from "../types"
+import { monthOf, useMonthLogs, usePrediction } from "../api/queries"
+import { type LogOutput } from "../types"
 import { CalendarDay } from "./CalendarDay"
 import { toISODate, todayISO } from "../utils/date"
 import { PHASE_LABEL, PHASE_MOOD, isPredictedDay } from "../utils/cycle"
@@ -24,6 +23,8 @@ const LEGEND_COLOR: Record<string, string> = {
     Activity: "#8B5CF6",
 }
 
+const NO_LOGS: LogOutput[] = []
+
 type Props = {
     ownerId?: string
     readOnly?: boolean
@@ -33,33 +34,19 @@ type Props = {
 
 export function CalendarView({ ownerId, readOnly = false, children }: Props) {
     const [month, setMonth] = useState(new Date())
-    const [status, setStatus] = useState<"success" | "error" | null>(null)
-    const [log, setLog] = useState<LogOutput[]>([])
-    const [prediction, setPrediction] = useState<Prediction | null>(null)
     const navigate = useNavigate()
+    // Months you have visited stay cached, so paging back and forth is instant. While a new month loads,
+    // the previous one stays on screen (dimmed) instead of flashing empty.
+    const logsQuery = useMonthLogs(monthOf(month), ownerId)
+    const log = logsQuery.data ?? NO_LOGS
+    const loadingLogs = logsQuery.isPending || logsQuery.isPlaceholderData
+    // Predictions are optional; the calendar still works without them.
+    const prediction = usePrediction(ownerId).data ?? null
     const logMap = useMemo(() => new Map(log.map(l => [l.date, l])), [log])
 
     function onDayClick(day: Date) {
         navigate(`/log/${toISODate(day)}`)
     }
-
-    useEffect(() => {
-        let cancelled = false
-        const start = new Date(month.getFullYear(), month.getMonth(), 1)
-        const end = new Date(month.getFullYear(), month.getMonth() + 1, 0)
-        getLogsByRange(toISODate(start), toISODate(end), ownerId)
-            .then(r => { if (!cancelled) { setLog(r); setStatus("success") } })
-            .catch(() => { if (!cancelled) setStatus("error") })
-        return () => { cancelled = true }
-    }, [month, ownerId])
-
-    useEffect(() => {
-        let cancelled = false
-        getPrediction(todayISO(), ownerId)
-            .then(p => { if (!cancelled) setPrediction(p) })
-            .catch(() => { if (!cancelled) setPrediction(null) }) // predictions are optional; the calendar still works
-        return () => { cancelled = true }
-    }, [ownerId])
 
     const hasPrediction = prediction?.has_data === true
     const phase = hasPrediction ? prediction.current_phase : null
@@ -67,6 +54,7 @@ export function CalendarView({ ownerId, readOnly = false, children }: Props) {
 
     return (
         <div className="flex flex-col px-4 py-6">
+            <div className={`transition-opacity ${loadingLogs ? "opacity-60" : ""}`} aria-busy={loadingLogs}>
             <DayPicker
                 month={month}
                 animate={true}
@@ -83,8 +71,9 @@ export function CalendarView({ ownerId, readOnly = false, children }: Props) {
                     ),
                 }}
             />
+            </div>
             <div className="border-t border-[#e8e8f0] mt-3" />
-            {status === "error" && <Alert severity="error" sx={{ mt: 1 }}>Error fetching Entries.</Alert>}
+            {logsQuery.isError && <Alert severity="error" sx={{ mt: 1 }}>Error fetching Entries.</Alert>}
             <p className="text-[11px] font-semibold text-[#1a1a2e] mt-3 mb-1">Flow intensity</p>
             {LEGEND_ROWS.map((row, i) => (
                 <ul key={i} className="flex gap-4 m-0 mb-1 p-0">

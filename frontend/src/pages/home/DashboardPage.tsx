@@ -1,10 +1,8 @@
-import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import Alert from "@mui/material/Alert"
 import { useAuth } from "../../context/AuthContext"
-import { getPrediction } from "../../api/cycle"
-import { getLogByDate } from "../../api/log"
-import type { LogOutput, Prediction } from "../../types"
+import { monthOf, useMonthLogs, usePrediction } from "../../api/queries"
+import type { Prediction } from "../../types"
 import { daysBetween, formatMonthDay, todayISO } from "../../utils/date"
 import { PHASE_LABEL, PHASE_TIPS, pluralDays } from "../../utils/cycle"
 
@@ -38,23 +36,13 @@ export default function DashboardPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const today = todayISO()
-  const [prediction, setPrediction] = useState<Prediction | null>(null)
-  const [log, setLog] = useState<LogOutput | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(false)
-
-  useEffect(() => {
-    let cancelled = false
-    Promise.all([getPrediction(today), getLogByDate(today)])
-      .then(([p, l]) => {
-        if (cancelled) return
-        setPrediction(p)
-        setLog(l)
-      })
-      .catch(() => { if (!cancelled) setError(true) })
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
-  }, [today])
+  // Both are shared with the Calendar tab (same cache entries), so opening either one warms the other.
+  const predictionQuery = usePrediction()
+  const monthLogs = useMonthLogs(monthOf(today))
+  const prediction = predictionQuery.data ?? null
+  const log = monthLogs.data?.find(l => l.date === today) ?? null
+  const loading = predictionQuery.isPending || monthLogs.isPending
+  const error = predictionQuery.isError || monthLogs.isError
 
   const initial = (user?.display_name ?? user?.email ?? "?").charAt(0).toUpperCase()
   const intensity = log?.flow_entries[0]?.intensity
