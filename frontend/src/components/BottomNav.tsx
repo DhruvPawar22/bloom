@@ -1,5 +1,5 @@
 import { NavLink, useNavigate } from "react-router-dom"
-import { Home, CalendarDays, Plus, User } from "lucide-react"
+import { Home, CalendarDays, Plus, User, BarChart3 } from "lucide-react"
 import type { ReactNode } from "react"
 import { todayISO } from "../utils/date"
 
@@ -37,10 +37,11 @@ export default function BottomNav() {
           type="button"
           aria-label="Log today"
           onClick={() => navigate(`/log/${todayISO()}`)}
-          className="w-12 h-12 -mt-6 rounded-full bg-[#e85d75] text-white flex items-center justify-center shadow-md"
+          className="w-12 h-12 -translate-y-[46px] rounded-full bg-[#e85d75] text-white flex items-center justify-center ring-4 ring-[#f8f8fc] shadow-[0_6px_14px_rgba(232,93,117,0.35)] active:scale-95 transition-transform"
         >
           <Plus size={24} />
         </button>
+        <NavItem to="/insights" label="Insights" icon={<BarChart3 size={16} />} />
         <NavItem to="/profile" label="Profile" icon={<User size={16} />} />
       </div>
     </nav>

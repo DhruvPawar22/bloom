@@ -155,3 +155,96 @@ def predict(flow_days: list[tuple[date, str]], today: date) -> Prediction:
         ovulation_date=ovulation, fertile_window_start=fertile_start, fertile_window_end=fertile_end,
         confidence=confidence, cycles_tracked=len(lengths), upcoming_periods=upcoming,
     )
+
+
+# ---------------------------------------------------------------------------
+# Insights: statistics shown on the Insights page
+# ---------------------------------------------------------------------------
+MOOD_WINDOW_DAYS = 90
+TOP_MOODS = 3
+REGULAR_MAX_STD, SOMEWHAT_MAX_STD = 2.0, 4.0  # std dev of cycle length, in days
+
+
+@dataclass
+class Insights:
+    has_data: bool
+    cycles_tracked: int
+    average_cycle_length: int | None
+    average_period_length: int | None
+    regularity: str  # "unknown" | "regular" | "somewhat_irregular" | "irregular"
+    std_dev_days: float | None
+    cycle_history: list[tuple[date, int]] = field(default_factory=list)  # (cycle start, length), oldest first
+    top_moods: list[tuple[str, int]] = field(default_factory=list)  # (mood, times logged), most first
+    insight: str = ""
+
+
+def _regularity(lengths: list[int]) -> tuple[str, float | None]:
+    if len(lengths) < 2:
+        return "unknown", None
+    std = statistics.pstdev(lengths)
+    if std <= REGULAR_MAX_STD:
+        label = "regular"
+    elif std <= SOMEWHAT_MAX_STD:
+        label = "somewhat_irregular"
+    else:
+        label = "irregular"
+    return label, round(std, 1)
+
+
+def _days(n: float) -> str:
+    n = int(round(n))
+    return f"{n} day" if n == 1 else f"{n} days"
+
+
+def _insight_text(has_data: bool, tracked: int, regularity: str, std: float | None) -> str:
+    if not has_data:
+        return "Log your period for a few months and your insights will show up here."
+    if regularity == "unknown":
+        return "Keep logging. After a couple of full cycles we can show how regular yours are."
+    if regularity == "regular":
+        if std is not None and std < 1:
+            return "Your cycle length is very consistent, so predicted dates should be steady."
+        return f"Your cycle length varies by about {_days(std)}, so predicted dates should be fairly steady."
+    if regularity == "somewhat_irregular":
+        return f"Your cycle length varies by about {_days(std)}, so treat predicted dates as a rough guide."
+    return (
+        f"Your cycle length varies by about {_days(std)}, so predictions are rough. "
+        "If that is new for you, it may be worth mentioning to a doctor."
+    )
+
+
+def compute_insights(
+    flow_days: list[tuple[date, str]],
+    moods: list[tuple[date, str]],
+    today: date,
+) -> Insights:
+    usable = [(d, i) for d, i in flow_days if d <= today]
+    periods = detect_periods(usable)
+    lengths = cycle_lengths(periods)[-WINDOW:]
+    regularity, std = _regularity(lengths)
+
+    history = [
+        (a.start, (b.start - a.start).days)
+        for a, b in zip(periods, periods[1:])
+        if MIN_CYCLE <= (b.start - a.start).days <= MAX_CYCLE
+    ][-WINDOW:]
+
+    since = today - timedelta(days=MOOD_WINDOW_DAYS)
+    counts: dict[str, int] = {}
+    for d, mood in moods:
+        if since < d <= today:
+            counts[mood] = counts.get(mood, 0) + 1
+    top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:TOP_MOODS]
+
+    has_data = bool(periods)
+    return Insights(
+        has_data=has_data,
+        cycles_tracked=len(lengths),
+        average_cycle_length=average_cycle_length(periods),
+        average_period_length=average_period_length(periods, today),
+        regularity=regularity,
+        std_dev_days=std,
+        cycle_history=history,
+        top_moods=top,
+        insight=_insight_text(has_data, len(lengths), regularity, std),
+    )
