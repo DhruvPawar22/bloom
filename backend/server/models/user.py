@@ -15,4 +15,5 @@ class User(Base):
     hashed_password = Column(String, nullable=True)
     google_id = Column(String, unique=True, index=True, nullable=True)
     display_name = Column(String, nullable=True)
+    auth_provider = Column(String, nullable=False, default="password", server_default="password")  # "password" | "google"
     created_at = Column(DateTime, default=datetime.utcnow)
