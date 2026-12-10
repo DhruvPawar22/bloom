@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { CalendarView } from "../../components/CalendarView"
-import { toISODate, todayISO } from "../../utils/date"
+import { todayISO } from "../../utils/date"
 
 const INTENSITY_LABEL: Record<string, string> = {
     spotting: "Spotting", light: "Light", medium: "Medium", heavy: "Heavy",
@@ -15,13 +15,12 @@ export function CalendarPage() {
 
     return (
         <CalendarView>
-            {({ month, logMap }) => {
+            {({ logMap }) => {
                 const todayLog = logMap.get(todayIso)
                 const intensity = todayLog?.flow_entries[0]?.intensity
                 const flowText = intensity && intensity !== "none"
                     ? `${INTENSITY_LABEL[intensity]} flow logged`
                     : "No flow logged - tap + to log today"
-                const showPhaseSlot = toISODate(month).slice(0, 7) === todayIso.slice(0, 7)
                 return (
                     <>
                         <div className="mt-4 rounded-[12px] bg-[#f8f8fc] border border-[#e8e8f0] p-3 flex items-center justify-between">
@@ -38,8 +37,6 @@ export function CalendarPage() {
                                 <Plus size={16} />
                             </button>
                         </div>
-                        {/* PHASE CARD SLOT (filled in by the dashboard work, issue #14) */}
-                        {showPhaseSlot && <div data-slot="phase-card" />}
                     </>
                 )
             }}
