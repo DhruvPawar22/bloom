@@ -202,6 +202,8 @@ def _insight_text(has_data: bool, tracked: int, regularity: str, std: float | No
     if regularity == "unknown":
         return "Keep logging. After a couple of full cycles we can show how regular yours are."
     if regularity == "regular":
+        if std is not None and std < 1:
+            return "Your cycle length is very consistent, so predicted dates should be steady."
         return f"Your cycle length varies by about {_days(std)}, so predicted dates should be fairly steady."
     if regularity == "somewhat_irregular":
         return f"Your cycle length varies by about {_days(std)}, so treat predicted dates as a rough guide."
