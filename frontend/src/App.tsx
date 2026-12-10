@@ -6,7 +6,7 @@ import { DailyLogPage } from "./pages/logging/DailyLogPage";
 import { CalendarPage } from "./pages/logging/CalendarPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AppLayout from "./components/AppLayout";
-import HomePage from "./pages/home/HomePage";
+import DashboardPage from "./pages/home/DashboardPage";
 import ProfilePage from "./pages/profile/ProfilePage";
 import RedirectDailyLog from "./pages/logging/RedirectDailyLog";
 
@@ -20,7 +20,7 @@ function App() {
 
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
-              <Route path="/" element={<HomePage />} />
+              <Route path="/" element={<DashboardPage />} />
               <Route path="/calendar" element={<CalendarPage />} />
               <Route path="/log/:date" element={<DailyLogPage />} />
               <Route path="/profile" element={<ProfilePage />} />
