@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "react-router-dom"
 import axios from "axios"
-import { Mail } from "lucide-react"
+import { Check, Download, Mail } from "lucide-react"
 import Alert from "@mui/material/Alert"
 import { useAuth } from "../../context/AuthContext"
 import InputField from "../../components/InputField"
@@ -10,6 +10,7 @@ import { invitePartner, revokeShare } from "../../api/sharing"
 import { keys, useMyShares, useSharedWithMe } from "../../api/queries"
 import type { Share } from "../../types"
 import { inviteLink } from "../../utils/nav"
+import { useInstall } from "../../lib/install"
 
 function errorMessage(err: unknown, fallback: string): string {
   if (axios.isAxiosError(err) && typeof err.response?.data?.detail === "string") return err.response.data.detail
@@ -39,6 +40,42 @@ function CopyButton({ text }: { text: string }) {
     >
       {copied ? "Copied!" : "Copy link"}
     </button>
+  )
+}
+
+/** Permanent "Add to Home Screen" entry (the banner can be dismissed for good). */
+function InstallCard() {
+  const { canPrompt, standalone, isIOS, promptInstall } = useInstall()
+
+  return (
+    <Card title="Install app">
+      {standalone ? (
+        <p className="text-[13px] text-[#1a1a2e] m-0 flex items-center gap-2">
+          <Check size={16} className="text-[#10b981] shrink-0" /> Bloom is installed on this device.
+        </p>
+      ) : canPrompt ? (
+        <>
+          <p className="text-[12px] text-[#6b6b8a] m-0">Add Bloom to your home screen to open it like any other app.</p>
+          <button
+            type="button"
+            className="btn-primary mt-0 flex items-center justify-center gap-2"
+            onClick={promptInstall}
+          >
+            <Download size={16} /> Add to Home Screen
+          </button>
+        </>
+      ) : isIOS ? (
+        <ol className="text-[13px] text-[#1a1a2e] m-0 pl-5 flex flex-col gap-1">
+          <li>Tap the <b>Share</b> button in your browser.</li>
+          <li>Choose <b>Add to Home Screen</b>.</li>
+          <li>Tap <b>Add</b>.</li>
+        </ol>
+      ) : (
+        <p className="text-[12px] text-[#6b6b8a] m-0">
+          Open your browser's menu and choose <b>Install app</b> or <b>Add to Home screen</b>.
+        </p>
+      )}
+    </Card>
   )
 }
 
@@ -126,6 +163,8 @@ export default function ProfilePage() {
             Log out
           </button>
         </Card>
+
+        <InstallCard />
 
         <Card title="Partner sharing">
           <p className="text-[12px] text-[#6b6b8a] m-0">Share a read-only view of your calendar and predictions.</p>
