@@ -9,6 +9,8 @@ import AppLayout from "./components/AppLayout";
 import DashboardPage from "./pages/home/DashboardPage";
 import ProfilePage from "./pages/profile/ProfilePage";
 import RedirectDailyLog from "./pages/logging/RedirectDailyLog";
+import AcceptInvitePage from "./pages/sharing/AcceptInvitePage";
+import PartnerViewPage from "./pages/sharing/PartnerViewPage";
 
 function App() {
   return (
@@ -17,6 +19,7 @@ function App() {
         <Routes>
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/accept/:token" element={<AcceptInvitePage />} />
 
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
@@ -24,6 +27,7 @@ function App() {
               <Route path="/calendar" element={<CalendarPage />} />
               <Route path="/log/:date" element={<DailyLogPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/partner/:ownerId" element={<PartnerViewPage />} />
             </Route>
           </Route>
 
