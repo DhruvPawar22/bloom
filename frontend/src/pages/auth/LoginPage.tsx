@@ -1,3 +1,4 @@
+import axios from "axios";
 import React, { useState, useEffect } from "react";
 import InputField from "../../components/InputField";
 import { Mail, Lock } from "lucide-react";
@@ -36,8 +37,9 @@ const LoginPage = () => {
       const response = await client.post("/auth/login", { email, password });
       login(response.data.access_token)
       navigate(next ?? "/");
-    } catch (err: any) {
-      setError(err.response?.data?.detail || "Something went wrong");
+    } catch (err) {
+      const detail = axios.isAxiosError(err) ? err.response?.data?.detail : undefined;
+      setError(typeof detail === "string" && detail ? detail : "Something went wrong");
     }
   };
 

@@ -1,0 +1,176 @@
+name: CI/CD
+
+# Pull requests and pushes to main run the checks.
+# Pushes to main that pass them then migrate the database and deploy to Vercel (see docs/deploy.md).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (tests, migrations)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: bloom
+          POSTGRES_PASSWORD: bloom
+          POSTGRES_DB: bloom_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U bloom -d bloom_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://bloom:bloom@localhost:5432/bloom_test
+      SECRET_KEY: ci-only-secret-key
+      RUN_DB_TESTS: "1"
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Poetry and dependencies
+        run: |
+          pip install poetry
+          poetry install --no-interaction
+      - name: Migrations apply to an empty database
+        run: poetry run alembic upgrade head
+      - name: Models and migrations agree
+        run: poetry run alembic check
+      - name: Tests
+        run: poetry run pytest -q
+
+  frontend:
+    name: Frontend (lint, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+        env:
+          VITE_API_URL: http://localhost:8000
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build -t bloom-api:ci backend
+      - name: Container starts and answers /health
+        run: |
+          docker run -d --name bloom-api -p 8000:8000 \
+            -e DATABASE_URL=postgresql+asyncpg://u:p@localhost:5432/none \
+            -e SECRET_KEY=ci-only-secret-key bloom-api:ci
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:8000/health; then echo; exit 0; fi
+            sleep 2
+          done
+          docker logs bloom-api
+          exit 1
+
+  deploy:
+    name: Migrate and deploy (production)
+    needs: [backend, frontend, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_BACKEND_PROJECT_ID: ${{ secrets.VERCEL_BACKEND_PROJECT_ID }}
+      VERCEL_FRONTEND_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
+      MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+      BACKEND_URL: ${{ vars.BACKEND_URL }}
+      FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+    steps:
+      - name: Check deploy secrets
+        id: check
+        run: |
+          missing=""
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_BACKEND_PROJECT_ID VERCEL_FRONTEND_PROJECT_ID MIGRATION_DATABASE_URL; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Deploy skipped::Missing secrets:$missing. See docs/deploy.md section 'GitHub (CI/CD)'."
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.enabled == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.enabled == 'true'
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.enabled == 'true'
+        with:
+          node-version: 22
+
+      - name: Install Poetry, export pinned requirements for Vercel
+        if: steps.check.outputs.enabled == 'true'
+        working-directory: backend
+        run: |
+          pip install poetry poetry-plugin-export
+          poetry install --no-interaction --only main
+          poetry export --only main --without-hashes -o requirements.txt
+
+      - name: Migrate the database (Neon, direct connection)
+        if: steps.check.outputs.enabled == 'true'
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+        run: poetry run alembic upgrade head
+
+      - name: Deploy API to Vercel
+        if: steps.check.outputs.enabled == 'true'
+        working-directory: backend
+        env:
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_BACKEND_PROJECT_ID }}
+        run: npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
+
+      - name: Deploy frontend to Vercel
+        if: steps.check.outputs.enabled == 'true'
+        working-directory: frontend
+        env:
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
+        run: npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
+
+      - name: Smoke test
+        if: steps.check.outputs.enabled == 'true'
+        run: |
+          if [ -z "$BACKEND_URL" ]; then
+            echo "::notice title=Smoke test skipped::Set the BACKEND_URL repository variable to check /health after each deploy."
+            exit 0
+          fi
+          curl -fsS --retry 6 --retry-delay 5 --retry-all-errors "${BACKEND_URL%/}/health"; echo
+          if [ -n "$FRONTEND_URL" ]; then
+            curl -fsS --retry 6 --retry-delay 5 --retry-all-errors -o /dev/null "${FRONTEND_URL%/}/"
+            echo "frontend OK"
+          fi
